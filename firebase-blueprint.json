@@ -1,0 +1,205 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile and restaurant role assignment.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID" },
+        "displayName": { "type": "string" },
+        "email": { "type": "string" },
+        "role": { "type": "string", "enum": ["OWNER", "ADMIN", "KASIR", "STAF_DAPUR", "KURIR"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "displayName", "role", "createdAt", "updatedAt"]
+    },
+    "StaffMember": {
+      "title": "StaffMember",
+      "description": "Team operator directory and RBAC role assignments managed by Owner/Admin.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "fullName": { "type": "string" },
+        "email": { "type": "string" },
+        "role": { "type": "string", "enum": ["OWNER", "ADMIN", "KASIR", "STAF_DAPUR", "KURIR"] },
+        "active": { "type": "boolean" },
+        "version": { "type": "integer" },
+        "updatedAtEpochMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "fullName", "email", "role", "active",
+        "version", "updatedAtEpochMs", "createdAt", "updatedAt"
+      ]
+    },
+    "Customer": {
+      "title": "Customer",
+      "description": "Synced restaurant customer record with normalized WhatsApp number. Editable only by Owner and Admin.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "fullName": { "type": "string" },
+        "whatsappNumber": { "type": "string" },
+        "normalizedWhatsapp": { "type": "string" },
+        "address": { "type": "string" },
+        "notes": { "type": "string" },
+        "firstOrderAtEpochMs": { "type": "integer" },
+        "totalTransactions": { "type": "integer" },
+        "version": { "type": "integer" },
+        "updatedAtEpochMs": { "type": "integer" },
+        "deletedAtEpochMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "fullName", "whatsappNumber", "normalizedWhatsapp",
+        "address", "notes", "firstOrderAtEpochMs", "totalTransactions",
+        "version", "updatedAtEpochMs", "createdAt", "updatedAt"
+      ]
+    },
+    "MenuItem": {
+      "title": "MenuItem",
+      "description": "Synced restaurant food or drink menu item with variants. Structural edits restricted to Owner and Admin; Staf Dapur may toggle availability.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "categoryName": { "type": "string" },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "priceRupiah": { "type": "integer" },
+        "photoKey": { "type": "string" },
+        "available": { "type": "boolean" },
+        "stockCount": { "type": "integer" },
+        "variants": { "type": "array" },
+        "version": { "type": "integer" },
+        "updatedAtEpochMs": { "type": "integer" },
+        "deletedAtEpochMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "categoryName", "name", "description", "priceRupiah",
+        "photoKey", "available", "variants", "version", "updatedAtEpochMs",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Synced restaurant order with immutable item snapshots and schedule version.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "orderNumber": { "type": "string" },
+        "customerCloudId": { "type": "string" },
+        "customerNameSnapshot": { "type": "string" },
+        "customerWhatsappSnapshot": { "type": "string" },
+        "orderCreatedAtEpochMs": { "type": "integer" },
+        "scheduledDateTimeEpochMs": { "type": "integer" },
+        "orderType": { "type": "string", "enum": ["DELIVERY", "PICKUP"] },
+        "deliveryAddress": { "type": "string" },
+        "notes": { "type": "string" },
+        "subtotalRupiah": { "type": "integer" },
+        "discountRupiah": { "type": "integer" },
+        "deliveryFeeRupiah": { "type": "integer" },
+        "totalRupiah": { "type": "integer" },
+        "paidAmountRupiah": { "type": "integer" },
+        "remainingAmountRupiah": { "type": "integer" },
+        "orderStatus": { "type": "string", "enum": ["NEW", "CONFIRMED", "PROCESSING", "READY_FOR_PICKUP", "OUT_FOR_DELIVERY", "COMPLETED", "CANCELLED"] },
+        "paymentStatus": { "type": "string", "enum": ["UNPAID", "DP", "PAID", "REFUNDED"] },
+        "scheduleVersion": { "type": "integer" },
+        "version": { "type": "integer" },
+        "updatedAtEpochMs": { "type": "integer" },
+        "items": { "type": "array" },
+        "deletedAtEpochMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "orderNumber", "customerCloudId", "customerNameSnapshot",
+        "customerWhatsappSnapshot", "orderCreatedAtEpochMs", "scheduledDateTimeEpochMs",
+        "orderType", "deliveryAddress", "notes", "subtotalRupiah", "discountRupiah",
+        "deliveryFeeRupiah", "totalRupiah", "paidAmountRupiah", "remainingAmountRupiah",
+        "orderStatus", "paymentStatus", "scheduleVersion", "version",
+        "updatedAtEpochMs", "items", "createdAt", "updatedAt"
+      ]
+    },
+    "Payment": {
+      "title": "Payment",
+      "description": "Append-only payment ledger entry for an order.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "orderCloudId": { "type": "string" },
+        "amountRupiah": { "type": "integer" },
+        "paymentType": { "type": "string", "enum": ["DP", "FULL", "REFUND"] },
+        "notes": { "type": "string" },
+        "paidAtEpochMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "orderCloudId", "amountRupiah", "paymentType",
+        "notes", "paidAtEpochMs", "createdAt", "updatedAt"
+      ]
+    },
+    "AppSettings": {
+      "title": "AppSettings",
+      "description": "Restaurant identity and reminder preferences.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "restaurantName": { "type": "string" },
+        "tagline": { "type": "string" },
+        "address": { "type": "string" },
+        "whatsappNumber": { "type": "string" },
+        "reminder24hEnabled": { "type": "boolean" },
+        "reminder1hEnabled": { "type": "boolean" },
+        "reminderSoundEnabled": { "type": "boolean" },
+        "autoSyncEnabled": { "type": "boolean" },
+        "activeRole": { "type": "string", "enum": ["OWNER", "ADMIN", "KASIR", "STAF_DAPUR", "KURIR"] },
+        "version": { "type": "integer" },
+        "updatedAtEpochMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "restaurantName", "tagline", "address", "whatsappNumber",
+        "reminder24hEnabled", "reminder1hEnabled", "reminderSoundEnabled",
+        "autoSyncEnabled", "activeRole", "version", "updatedAtEpochMs",
+        "createdAt", "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/profile/{profileId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profile and RBAC role assignment"
+    },
+    "/users/{userId}/staffMembers/{staffId}": {
+      "schema": { "$ref": "#/entities/StaffMember" },
+      "description": "Team operator roles managed by Owner and Admin"
+    },
+    "/users/{userId}/customers/{customerId}": {
+      "schema": { "$ref": "#/entities/Customer" },
+      "description": "Synced customers editable only by Owner and Admin"
+    },
+    "/users/{userId}/menuItems/{menuItemId}": {
+      "schema": { "$ref": "#/entities/MenuItem" },
+      "description": "Synced menu items and variants"
+    },
+    "/users/{userId}/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Synced restaurant orders with item snapshots"
+    },
+    "/users/{userId}/payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/Payment" },
+      "description": "Append-only payment ledger entries"
+    },
+    "/users/{userId}/appSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/AppSettings" },
+      "description": "Synced restaurant and reminder settings"
+    }
+  }
+}

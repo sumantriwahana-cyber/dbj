@@ -1,0 +1,344 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwnerEmail() {
+      return isSignedIn() &&
+             request.auth.token.email == 'sumantri.wahana@gmail.com' &&
+             request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function userProfilePath(userId) {
+      return /databases/$(database)/documents/users/$(userId)/profile/main;
+    }
+
+    function getUserRole(userId) {
+      return exists(userProfilePath(userId))
+        ? get(userProfilePath(userId)).data.role
+        : 'STAF_DAPUR';
+    }
+
+    function isOwnerRole(userId) {
+      return isSignedIn() && (
+        isOwnerEmail() ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        (isOwner(userId) && getUserRole(userId) == 'OWNER')
+      );
+    }
+
+    function isAdminOrOwner(userId) {
+      return isOwnerRole(userId) ||
+             (isOwner(userId) && getUserRole(userId) == 'ADMIN');
+    }
+
+    function isValidTimestampsCreate(data) {
+      return data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isValidTimestampsUpdate(data) {
+      return data.createdAt == existing().createdAt &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isValidProfile(data) {
+      return data.userId is string && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 200)) &&
+             data.role in ['OWNER', 'ADMIN', 'KASIR', 'STAF_DAPUR', 'KURIR'];
+    }
+
+    function isValidStaffMember(data) {
+      return data.userId is string && data.userId.size() <= 128 &&
+             data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 120 &&
+             data.email is string && data.email.size() <= 200 &&
+             data.role in ['OWNER', 'ADMIN', 'KASIR', 'STAF_DAPUR', 'KURIR'] &&
+             data.active is bool &&
+             data.version is int && data.version >= 1 &&
+             data.updatedAtEpochMs is int && data.updatedAtEpochMs >= 0;
+    }
+
+    function isValidCustomer(data) {
+      return data.userId is string && data.userId.size() <= 128 &&
+             data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 120 &&
+             data.whatsappNumber is string && data.whatsappNumber.size() >= 6 && data.whatsappNumber.size() <= 32 &&
+             data.normalizedWhatsapp is string && data.normalizedWhatsapp.size() >= 6 && data.normalizedWhatsapp.size() <= 32 &&
+             data.address is string && data.address.size() <= 400 &&
+             data.notes is string && data.notes.size() <= 500 &&
+             data.firstOrderAtEpochMs is int && data.firstOrderAtEpochMs >= 0 &&
+             data.totalTransactions is int && data.totalTransactions >= 0 &&
+             data.version is int && data.version >= 1 &&
+             data.updatedAtEpochMs is int && data.updatedAtEpochMs >= 0 &&
+             (!('deletedAtEpochMs' in data) || (data.deletedAtEpochMs is int && data.deletedAtEpochMs >= 0));
+    }
+
+    function isValidMenuItem(data) {
+      return data.userId is string && data.userId.size() <= 128 &&
+             data.categoryName is string && data.categoryName.size() >= 1 && data.categoryName.size() <= 60 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+             data.description is string && data.description.size() <= 500 &&
+             data.priceRupiah is int && data.priceRupiah >= 0 &&
+             data.photoKey is string && data.photoKey.size() <= 120 &&
+             data.available is bool &&
+             (!('stockCount' in data) || (data.stockCount is int && data.stockCount >= 0)) &&
+             data.variants is list && data.variants.size() <= 20 &&
+             (data.variants.size() == 0 || data.variants[0] is map) &&
+             data.version is int && data.version >= 1 &&
+             data.updatedAtEpochMs is int && data.updatedAtEpochMs >= 0 &&
+             (!('deletedAtEpochMs' in data) || (data.deletedAtEpochMs is int && data.deletedAtEpochMs >= 0));
+    }
+
+    function isValidOrder(data) {
+      return data.userId is string && data.userId.size() <= 128 &&
+             data.orderNumber is string && data.orderNumber.size() >= 3 && data.orderNumber.size() <= 64 &&
+             data.customerCloudId is string && data.customerCloudId.size() >= 1 && data.customerCloudId.size() <= 128 &&
+             data.customerNameSnapshot is string && data.customerNameSnapshot.size() >= 1 && data.customerNameSnapshot.size() <= 120 &&
+             data.customerWhatsappSnapshot is string && data.customerWhatsappSnapshot.size() >= 6 && data.customerWhatsappSnapshot.size() <= 32 &&
+             data.orderCreatedAtEpochMs is int && data.orderCreatedAtEpochMs >= 0 &&
+             data.scheduledDateTimeEpochMs is int && data.scheduledDateTimeEpochMs >= 0 &&
+             data.orderType in ['DELIVERY', 'PICKUP'] &&
+             data.deliveryAddress is string && data.deliveryAddress.size() <= 400 &&
+             data.notes is string && data.notes.size() <= 500 &&
+             data.subtotalRupiah is int && data.subtotalRupiah >= 0 &&
+             data.discountRupiah is int && data.discountRupiah >= 0 &&
+             data.deliveryFeeRupiah is int && data.deliveryFeeRupiah >= 0 &&
+             data.totalRupiah is int && data.totalRupiah >= 0 &&
+             data.paidAmountRupiah is int && data.paidAmountRupiah >= 0 &&
+             data.remainingAmountRupiah is int &&
+             data.orderStatus in ['NEW', 'CONFIRMED', 'PROCESSING', 'READY_FOR_PICKUP', 'OUT_FOR_DELIVERY', 'COMPLETED', 'CANCELLED'] &&
+             data.paymentStatus in ['UNPAID', 'DP', 'PAID', 'REFUNDED'] &&
+             data.scheduleVersion is int && data.scheduleVersion >= 1 &&
+             data.version is int && data.version >= 1 &&
+             data.updatedAtEpochMs is int && data.updatedAtEpochMs >= 0 &&
+             data.items is list && data.items.size() <= 50 &&
+             (data.items.size() == 0 || data.items[0] is map) &&
+             (!('deletedAtEpochMs' in data) || (data.deletedAtEpochMs is int && data.deletedAtEpochMs >= 0));
+    }
+
+    function isValidPayment(data) {
+      return data.userId is string && data.userId.size() <= 128 &&
+             data.orderCloudId is string && data.orderCloudId.size() >= 1 && data.orderCloudId.size() <= 128 &&
+             data.amountRupiah is int && data.amountRupiah > 0 &&
+             data.paymentType in ['DP', 'FULL', 'REFUND'] &&
+             data.notes is string && data.notes.size() <= 300 &&
+             data.paidAtEpochMs is int && data.paidAtEpochMs >= 0;
+    }
+
+    function isValidAppSettings(data) {
+      return data.userId is string && data.userId.size() <= 128 &&
+             data.restaurantName is string && data.restaurantName.size() >= 1 && data.restaurantName.size() <= 120 &&
+             data.tagline is string && data.tagline.size() <= 120 &&
+             data.address is string && data.address.size() <= 400 &&
+             data.whatsappNumber is string && data.whatsappNumber.size() >= 6 && data.whatsappNumber.size() <= 32 &&
+             data.reminder24hEnabled is bool &&
+             data.reminder1hEnabled is bool &&
+             data.reminderSoundEnabled is bool &&
+             data.autoSyncEnabled is bool &&
+             data.activeRole in ['OWNER', 'ADMIN', 'KASIR', 'STAF_DAPUR', 'KURIR'] &&
+             data.version is int && data.version >= 1 &&
+             data.updatedAtEpochMs is int && data.updatedAtEpochMs >= 0;
+    }
+
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && request.auth.uid == adminId;
+      allow list, write: if false;
+    }
+
+    match /users/{userId}/profile/{profileId} {
+      allow get: if isValidId(profileId) && (isOwner(userId) || isOwnerEmail());
+      allow list: if isOwner(userId) || isOwnerEmail();
+      allow create: if isValidId(profileId) &&
+                       isOwner(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'role', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'role', 'createdAt', 'updatedAt']) &&
+                       (incoming().role == 'STAF_DAPUR' || isOwnerEmail()) &&
+                       isValidTimestampsCreate(incoming()) &&
+                       isValidProfile(incoming());
+      allow update: if isValidId(profileId) &&
+                       isValidProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       isValidTimestampsUpdate(incoming()) &&
+                       (
+                         isOwnerEmail() ||
+                         (isOwner(userId) && incoming().role == existing().role && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'updatedAt']))
+                       );
+      allow delete: if false;
+    }
+
+    match /users/{userId}/staffMembers/{staffId} {
+      allow get: if isValidId(staffId) && (isOwner(userId) || isOwnerEmail());
+      allow list: if isOwner(userId) || isOwnerEmail();
+      allow create: if isValidId(staffId) &&
+                       isOwner(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'fullName', 'email', 'role', 'active', 'version', 'updatedAtEpochMs', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'fullName', 'email', 'role', 'active', 'version', 'updatedAtEpochMs', 'createdAt', 'updatedAt']) &&
+                       isValidTimestampsCreate(incoming()) &&
+                       isValidStaffMember(incoming()) &&
+                       (isOwnerRole(userId) || (isAdminOrOwner(userId) && incoming().role != 'OWNER'));
+      allow update: if isValidId(staffId) &&
+                       isValidStaffMember(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       isValidTimestampsUpdate(incoming()) &&
+                       (isOwnerRole(userId) || (isAdminOrOwner(userId) && incoming().role != 'OWNER' && existing().role != 'OWNER')) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'email', 'role', 'active', 'version', 'updatedAtEpochMs', 'updatedAt']);
+      allow delete: if isValidId(staffId) && isOwnerRole(userId);
+    }
+
+    match /users/{userId}/customers/{customerId} {
+      allow get: if isValidId(customerId) && (isOwner(userId) || isOwnerEmail());
+      allow list: if isOwner(userId) || isOwnerEmail();
+      allow create: if isValidId(customerId) &&
+                       isOwner(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'fullName', 'whatsappNumber', 'normalizedWhatsapp', 'address', 'notes', 'firstOrderAtEpochMs', 'totalTransactions', 'version', 'updatedAtEpochMs', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'fullName', 'whatsappNumber', 'normalizedWhatsapp', 'address', 'notes', 'firstOrderAtEpochMs', 'totalTransactions', 'version', 'updatedAtEpochMs', 'deletedAtEpochMs', 'createdAt', 'updatedAt']) &&
+                       isValidTimestampsCreate(incoming()) &&
+                       isValidCustomer(incoming()) &&
+                       isAdminOrOwner(userId);
+      allow update: if isValidId(customerId) &&
+                       isValidCustomer(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       isValidTimestampsUpdate(incoming()) &&
+                       isAdminOrOwner(userId) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'whatsappNumber', 'normalizedWhatsapp', 'address', 'notes', 'firstOrderAtEpochMs', 'totalTransactions', 'version', 'updatedAtEpochMs', 'deletedAtEpochMs', 'updatedAt']);
+      allow delete: if isValidId(customerId) && isAdminOrOwner(userId);
+    }
+
+    match /users/{userId}/menuItems/{menuItemId} {
+      allow get: if isValidId(menuItemId) && (isOwner(userId) || isOwnerEmail());
+      allow list: if isOwner(userId) || isOwnerEmail();
+      allow create: if isValidId(menuItemId) &&
+                       isOwner(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'categoryName', 'name', 'description', 'priceRupiah', 'photoKey', 'available', 'variants', 'version', 'updatedAtEpochMs', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'categoryName', 'name', 'description', 'priceRupiah', 'photoKey', 'available', 'stockCount', 'variants', 'version', 'updatedAtEpochMs', 'deletedAtEpochMs', 'createdAt', 'updatedAt']) &&
+                       isValidTimestampsCreate(incoming()) &&
+                       isValidMenuItem(incoming()) &&
+                       isAdminOrOwner(userId);
+      allow update: if isValidId(menuItemId) &&
+                       isValidMenuItem(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       isValidTimestampsUpdate(incoming()) &&
+                       (
+                         (isAdminOrOwner(userId) &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['categoryName', 'name', 'description', 'priceRupiah', 'photoKey', 'available', 'stockCount', 'variants', 'version', 'updatedAtEpochMs', 'deletedAtEpochMs', 'updatedAt'])) ||
+                         (isOwner(userId) &&
+                          getUserRole(userId) == 'STAF_DAPUR' &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['available', 'stockCount', 'version', 'updatedAtEpochMs', 'updatedAt']))
+                       );
+      allow delete: if isValidId(menuItemId) && isAdminOrOwner(userId);
+    }
+
+    match /users/{userId}/orders/{orderId} {
+      allow get: if isValidId(orderId) && (isOwner(userId) || isOwnerEmail());
+      allow list: if isOwner(userId) || isOwnerEmail();
+      allow create: if isValidId(orderId) &&
+                       isOwner(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'orderNumber', 'customerCloudId', 'customerNameSnapshot', 'customerWhatsappSnapshot', 'orderCreatedAtEpochMs', 'scheduledDateTimeEpochMs', 'orderType', 'deliveryAddress', 'notes', 'subtotalRupiah', 'discountRupiah', 'deliveryFeeRupiah', 'totalRupiah', 'paidAmountRupiah', 'remainingAmountRupiah', 'orderStatus', 'paymentStatus', 'scheduleVersion', 'version', 'updatedAtEpochMs', 'items', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'orderNumber', 'customerCloudId', 'customerNameSnapshot', 'customerWhatsappSnapshot', 'orderCreatedAtEpochMs', 'scheduledDateTimeEpochMs', 'orderType', 'deliveryAddress', 'notes', 'subtotalRupiah', 'discountRupiah', 'deliveryFeeRupiah', 'totalRupiah', 'paidAmountRupiah', 'remainingAmountRupiah', 'orderStatus', 'paymentStatus', 'scheduleVersion', 'version', 'updatedAtEpochMs', 'items', 'deletedAtEpochMs', 'createdAt', 'updatedAt']) &&
+                       isValidTimestampsCreate(incoming()) &&
+                       isValidOrder(incoming()) &&
+                       (isAdminOrOwner(userId) || getUserRole(userId) == 'KASIR');
+      allow update: if isValidId(orderId) &&
+                       isValidOrder(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().orderNumber == existing().orderNumber &&
+                       isValidTimestampsUpdate(incoming()) &&
+                       (
+                         (isAdminOrOwner(userId) &&
+                          incoming().diff(existing()).affectedKeys().hasOnly([
+                            'customerCloudId', 'customerNameSnapshot', 'customerWhatsappSnapshot',
+                            'scheduledDateTimeEpochMs', 'orderType', 'deliveryAddress', 'notes',
+                            'subtotalRupiah', 'discountRupiah', 'deliveryFeeRupiah', 'totalRupiah',
+                            'paidAmountRupiah', 'remainingAmountRupiah', 'orderStatus', 'paymentStatus',
+                            'scheduleVersion', 'version', 'updatedAtEpochMs', 'items', 'deletedAtEpochMs', 'updatedAt'
+                          ])) ||
+                         (
+                           isOwner(userId) &&
+                           !(existing().orderStatus in ['COMPLETED', 'CANCELLED']) &&
+                           (
+                             (getUserRole(userId) == 'KASIR' &&
+                              incoming().diff(existing()).affectedKeys().hasOnly([
+                                'customerCloudId', 'customerNameSnapshot', 'customerWhatsappSnapshot',
+                                'scheduledDateTimeEpochMs', 'orderType', 'deliveryAddress', 'notes',
+                                'subtotalRupiah', 'discountRupiah', 'deliveryFeeRupiah', 'totalRupiah',
+                                'paidAmountRupiah', 'remainingAmountRupiah', 'orderStatus', 'paymentStatus',
+                                'scheduleVersion', 'version', 'updatedAtEpochMs', 'items', 'updatedAt'
+                              ])) ||
+                             (getUserRole(userId) == 'STAF_DAPUR' &&
+                              incoming().orderStatus in ['PROCESSING', 'READY_FOR_PICKUP', 'OUT_FOR_DELIVERY'] &&
+                              incoming().diff(existing()).affectedKeys().hasOnly(['orderStatus', 'version', 'updatedAtEpochMs', 'updatedAt'])) ||
+                             (getUserRole(userId) == 'KURIR' &&
+                              incoming().orderStatus in ['OUT_FOR_DELIVERY', 'COMPLETED'] &&
+                              incoming().diff(existing()).affectedKeys().hasOnly(['orderStatus', 'version', 'updatedAtEpochMs', 'updatedAt']))
+                           )
+                         )
+                       );
+      allow delete: if isValidId(orderId) && isAdminOrOwner(userId);
+    }
+
+    match /users/{userId}/payments/{paymentId} {
+      allow get: if isValidId(paymentId) && (isOwner(userId) || isOwnerEmail());
+      allow list: if isOwner(userId) || isOwnerEmail();
+      allow create: if isValidId(paymentId) &&
+                       isOwner(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'orderCloudId', 'amountRupiah', 'paymentType', 'notes', 'paidAtEpochMs', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'orderCloudId', 'amountRupiah', 'paymentType', 'notes', 'paidAtEpochMs', 'createdAt', 'updatedAt']) &&
+                       isValidTimestampsCreate(incoming()) &&
+                       isValidPayment(incoming()) &&
+                       (isAdminOrOwner(userId) || (getUserRole(userId) == 'KASIR' && incoming().paymentType in ['DP', 'FULL']));
+      allow update, delete: if false;
+    }
+
+    match /users/{userId}/appSettings/{settingId} {
+      allow get: if isValidId(settingId) && (isOwner(userId) || isOwnerEmail());
+      allow list: if isOwner(userId) || isOwnerEmail();
+      allow create: if isValidId(settingId) &&
+                       isOwner(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'restaurantName', 'tagline', 'address', 'whatsappNumber', 'reminder24hEnabled', 'reminder1hEnabled', 'reminderSoundEnabled', 'autoSyncEnabled', 'activeRole', 'version', 'updatedAtEpochMs', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'restaurantName', 'tagline', 'address', 'whatsappNumber', 'reminder24hEnabled', 'reminder1hEnabled', 'reminderSoundEnabled', 'autoSyncEnabled', 'activeRole', 'version', 'updatedAtEpochMs', 'createdAt', 'updatedAt']) &&
+                       isValidTimestampsCreate(incoming()) &&
+                       isValidAppSettings(incoming());
+      allow update: if isValidId(settingId) &&
+                       (isOwner(userId) || isOwnerEmail()) &&
+                       isValidAppSettings(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       isValidTimestampsUpdate(incoming()) &&
+                       (isOwnerRole(userId) || incoming().activeRole == existing().activeRole) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['restaurantName', 'tagline', 'address', 'whatsappNumber', 'reminder24hEnabled', 'reminder1hEnabled', 'reminderSoundEnabled', 'autoSyncEnabled', 'activeRole', 'version', 'updatedAtEpochMs', 'updatedAt']);
+      allow delete: if false;
+    }
+  }
+}

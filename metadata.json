@@ -1,0 +1,6 @@
+{
+  "name": "Dapur Bumbu Jawa",
+  "description": "Restaurant order management with offline-first Room database and Firestore cloud synchronization.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
